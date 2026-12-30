@@ -1,0 +1,91 @@
+// =====================================================================
+// Omaynas-Academy — Schéma Prisma (SQLite)
+// NB : SQLite ne supporte pas les enums Prisma -> `role` est un String
+// dont les valeurs autorisées (ADMIN | TEACHER | STUDENT) sont validées
+// côté application (voir lib/auth.ts et types/auth.ts).
+// =====================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------
+// Utilisateurs (admin, enseignant, apprenant)
+// ---------------------------------------------------------------------
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String // hash bcrypt
+  name      String
+  role      String   @default("STUDENT") // ADMIN | TEACHER | STUDENT
+  createdAt DateTime @default(now())
+
+  // Relations
+  coursesCreated Course[]     @relation("CourseTeacher") // cours enseignés
+  enrollments    Enrollment[] // inscriptions de cet apprenant
+
+  @@index([role])
+  @@index([email, role])
+  @@map("users")
+}
+
+// ---------------------------------------------------------------------
+// Cours
+// ---------------------------------------------------------------------
+model Course {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  published   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  teacherId String
+  teacher   User   @relation("CourseTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+
+  // Relations
+  lessons     Lesson[]
+  enrollments Enrollment[]
+
+  @@index([teacherId])
+  @@index([published])
+  @@map("courses")
+}
+
+// ---------------------------------------------------------------------
+// Inscriptions (table d'association User <-> Course)
+// ---------------------------------------------------------------------
+model Enrollment {
+  id         String   @id @default(cuid())
+  enrolledAt DateTime @default(now())
+
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  // Un apprenant ne peut s'inscrire qu'une seule fois à un cours
+  @@unique([userId, courseId])
+  @@index([courseId])
+  @@map("enrollments")
+}
+
+// ---------------------------------------------------------------------
+// Leçons d'un cours
+// ---------------------------------------------------------------------
+model Lesson {
+  id      String  @id @default(cuid())
+  title   String
+  content String?
+  order   Int     @default(0)
+
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId, order])
+  @@map("lessons")
+}

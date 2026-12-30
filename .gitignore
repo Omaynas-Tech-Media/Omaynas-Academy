@@ -15,3 +15,7 @@ pnpm-debug.log*
 lerna-debug.log*
 .DS_Store
 *.pem
+
+# SQLite
+prisma/*.db
+prisma/*.db-journal
